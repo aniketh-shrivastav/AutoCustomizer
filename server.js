@@ -163,8 +163,7 @@ app.get("*", (req, res, next) => {
     req.path.includes(".") ||
     req.path === "/login" ||
     req.path === "/signup" ||
-    req.path === "/logout" ||
-    req.path === "/forgot-password"
+    req.path === "/logout"
   ) {
     return next();
   }

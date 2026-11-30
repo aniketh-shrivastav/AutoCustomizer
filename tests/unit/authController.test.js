@@ -59,7 +59,7 @@ describe("authController", () => {
     expect(res.statusCode).toBe(400);
     expect(res.payload).toEqual({
       success: false,
-      message: "Please enter a valid email ending in .com or .in",
+      message: "Please enter a valid email address",
     });
     expect(User.findOne).not.toHaveBeenCalled();
   });
@@ -88,5 +88,28 @@ describe("authController", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.payload).toEqual({ success: false, message: "Email required" });
+  });
+
+  test("getForgotPassword sends react index.html", () => {
+    const req = createMockReq();
+    const res = createMockRes();
+
+    authController.getForgotPassword(req, res);
+
+    expect(res.filePath).toBeDefined();
+    expect(res.filePath).toContain("index.html");
+  });
+
+  test("getResetPassword serves index.html when HTML is requested", async () => {
+    const req = createMockReq({
+      headers: { accept: "text/html,application/xhtml+xml" },
+      params: { token: "some-token" },
+    });
+    const res = createMockRes();
+
+    await authController.getResetPassword(req, res);
+
+    expect(res.filePath).toBeDefined();
+    expect(res.filePath).toContain("index.html");
   });
 });

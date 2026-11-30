@@ -102,11 +102,15 @@ export default function Login() {
               className="form-options"
               style={{
                 display: "flex",
-                justifyContent: "space-between",
+                justifyContent: "flex-end",
                 alignItems: "center",
                 marginBottom: 12,
               }}
-            />
+            >
+              <a href="/forgot-password" style={{ fontSize: "0.9rem" }}>
+                Forgot Password?
+              </a>
+            </div>
             <div className="auth-actions">
               <button type="submit" className="submit-btn">
                 Sign In

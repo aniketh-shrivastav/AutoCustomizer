@@ -119,11 +119,8 @@ exports.postSignup = async (req, res) => {
     error = "All fields are required";
   } else if (!allowedRoles.includes(role)) {
     error = "Invalid role";
-  } else if (
-    !emailRegex.test(normalizedEmail) ||
-    !/(\.com|\.in)$/i.test(normalizedEmail)
-  ) {
-    error = "Please enter a valid email ending in .com or .in";
+  } else if (!emailRegex.test(normalizedEmail)) {
+    error = "Please enter a valid email address";
   } else if (!nameRegex.test(finalName)) {
     error = "Name should not contain numbers or special characters";
   } else if (!phone || !/^\d{10}$/.test(String(phone).trim())) {
@@ -406,14 +403,22 @@ exports.getSession = (req, res) => {
   res.json({ authenticated: false });
 };
 
+exports.getForgotPassword = (req, res) => {
+  return res.sendFile(
+    path.join(__dirname, "..", "client", "build", "index.html"),
+  );
+};
+
 exports.postForgotPassword = async (req, res) => {
   const { email } = req.body;
   if (!email) {
     return res.status(400).json({ success: false, message: "Email required" });
   }
 
+  const normalizedEmail = String(email).trim().toLowerCase();
+
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.json({
         success: true,
@@ -437,7 +442,7 @@ exports.postForgotPassword = async (req, res) => {
       : `${req.protocol}://${req.get("host")}/reset-password/${rawToken}`;
 
     const { emailSent, previewUrl } = await sendEmail(
-      email,
+      normalizedEmail,
       "Password Reset",
       `Reset your password: ${resetLink}`,
       `<p>You requested a password reset.</p><p><a href="${resetLink}">Click here to reset</a></p>`,
@@ -459,6 +464,13 @@ exports.postForgotPassword = async (req, res) => {
 };
 
 exports.getResetPassword = async (req, res) => {
+  // If the request comes from a browser directly opening the reset link, serve the React app
+  if (!wantsJson(req) && (req.headers.accept || "").includes("text/html")) {
+    return res.sendFile(
+      path.join(__dirname, "..", "client", "build", "index.html"),
+    );
+  }
+
   const { token } = req.params;
   if (!token) return res.status(400).json({ valid: false });
 
@@ -519,8 +531,10 @@ exports.postVerifyOtp = async (req, res) => {
       .json({ success: false, message: "Email and code are required" });
   }
 
+  const normalizedEmail = String(email).trim().toLowerCase();
+
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res
         .status(404)
@@ -580,8 +594,10 @@ exports.postResendOtp = async (req, res) => {
       .json({ success: false, message: "Email is required" });
   }
 
+  const normalizedEmail = String(email).trim().toLowerCase();
+
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res
         .status(404)
@@ -599,7 +615,8 @@ exports.postResendOtp = async (req, res) => {
     await user.save();
 
     const { emailSent, previewUrl, errorMessage } = await sendEmail(
-      email,
+      normalizedEmail,
+
       "Your verification code",
       `Your verification code is ${rawOtp}. It expires in 10 minutes.`,
       `<p>Your verification code is <b>${rawOtp}</b>. It expires in 10 minutes.</p>`,
@@ -615,7 +632,7 @@ exports.postResendOtp = async (req, res) => {
     }
 
     if (!emailSent) {
-      console.log("Resent OTP for", email, "=", rawOtp);
+      console.log("Resent OTP for", normalizedEmail, "=", rawOtp);
     }
 
     return res.json({ success: true, previewUrl });

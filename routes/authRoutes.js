@@ -26,6 +26,9 @@ router.get("/logout", authController.logout);
 // API endpoint to expose authentication status
 router.get("/api/session", authController.getSession);
 
+// GET Forgot Password
+router.get("/forgot-password", authController.getForgotPassword);
+
 // POST Forgot Password
 router.post("/forgot-password", authController.forgotPassword);
 
