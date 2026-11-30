@@ -119,8 +119,11 @@ exports.postSignup = async (req, res) => {
     error = "All fields are required";
   } else if (!allowedRoles.includes(role)) {
     error = "Invalid role";
-  } else if (!emailRegex.test(normalizedEmail)) {
-    error = "Please enter a valid email address";
+  } else if (
+    !emailRegex.test(normalizedEmail) ||
+    !/(\.com|\.in)$/i.test(normalizedEmail)
+  ) {
+    error = "Please enter a valid email ending in .com or .in";
   } else if (!nameRegex.test(finalName)) {
     error = "Name should not contain numbers or special characters";
   } else if (!phone || !/^\d{10}$/.test(String(phone).trim())) {

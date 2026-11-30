@@ -17,6 +17,7 @@ function createMockRes() {
     rendered: null,
     redirectedTo: null,
     sent: null,
+    filePath: null,
     status(code) {
       this.statusCode = code;
       return this;
@@ -35,6 +36,10 @@ function createMockRes() {
     },
     send(value) {
       this.sent = value;
+      return this;
+    },
+    sendFile(filePath) {
+      this.filePath = filePath;
       return this;
     },
     sendStatus(code) {

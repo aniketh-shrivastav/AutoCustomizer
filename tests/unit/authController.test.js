@@ -59,7 +59,7 @@ describe("authController", () => {
     expect(res.statusCode).toBe(400);
     expect(res.payload).toEqual({
       success: false,
-      message: "Please enter a valid email address",
+      message: "Please enter a valid email ending in .com or .in",
     });
     expect(User.findOne).not.toHaveBeenCalled();
   });
