@@ -30,6 +30,39 @@ async function sendEmail(to, subject, text, html) {
   let previewUrl = null;
   let errorMessage = null;
 
+  // 1. Primary Cloud Method: HTTPS Email via Resend (Bypasses blocked SMTP ports 25/465/587)
+  if (process.env.RESEND_API_KEY) {
+    try {
+      console.log(`[EMAIL] Sending HTTPS email via Resend to ${to}...`);
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM || "AutoCustomizer <onboarding@resend.dev>",
+          to: [to],
+          subject,
+          html: html || `<p>${text}</p>`,
+          text,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        console.log(`[EMAIL] Resend successfully delivered email to ${to} (ID: ${data.id})`);
+        return { emailSent: true, previewUrl: null, errorMessage: null };
+      } else {
+        console.error("[EMAIL] Resend API error:", data);
+        errorMessage = data.message || "resend_error";
+      }
+    } catch (e) {
+      console.error("[EMAIL] Resend fetch failed:", e.message);
+      errorMessage = e.message;
+    }
+  }
+
+  // 2. Secondary Method: Raw SMTP (Works locally or on unblocked networks)
   try {
     if (
       process.env.SMTP_HOST &&
