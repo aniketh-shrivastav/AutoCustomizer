@@ -45,12 +45,24 @@ async function sendEmail(to, subject, text, html) {
         ? Number(process.env.SMTP_PORT)
         : 587;
 
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
+      console.log(`[SMTP] Connecting to ${smtpHost} for ${to}...`);
+
+      const transportConfig = smtpHost.toLowerCase().includes("gmail")
+        ? {
+            service: "gmail",
+            auth: { user: smtpUser, pass: smtpPass },
+          }
+        : {
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpPort === 465,
+            auth: { user: smtpUser, pass: smtpPass },
+            connectionTimeout: 10000,
+            greetingTimeout: 5000,
+            socketTimeout: 15000,
+          };
+
+      const transporter = nodemailer.createTransport(transportConfig);
       await transporter.sendMail({
         from: smtpFrom,
         to,
@@ -58,7 +70,14 @@ async function sendEmail(to, subject, text, html) {
         text,
         html,
       });
+      console.log(`[SMTP] Successfully delivered email to ${to}`);
       emailSent = true;
+    } else {
+      console.log("[SMTP] Missing SMTP credentials. Checked:", {
+        hasHost: Boolean(process.env.SMTP_HOST),
+        hasUser: Boolean(process.env.SMTP_USER),
+        hasPass: Boolean(process.env.SMTP_PASS),
+      });
     }
   } catch (e) {
     console.error("Email send failed:", e.message);
@@ -195,6 +214,7 @@ exports.postSignup = async (req, res) => {
 
       await newUser.save();
       console.log("MongoDB user inserted (pending verification):", newUser._id);
+      console.log(`[AUTH] >>> Signup OTP code for ${normalizedEmail} is: ${rawOtp} <<<`);
 
       // Send OTP email
       const { emailSent, previewUrl, errorMessage } = await sendEmail(
@@ -250,6 +270,16 @@ exports.postSignup = async (req, res) => {
     }
     return res.redirect("/login");
   } catch (error) {
+    if (error.code === 11000) {
+      if (isJson) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "A signup request is already in progress for this email. Please check your email or wait a moment.",
+        });
+      }
+      return res.render("signup", { error: "Email already exists" });
+    }
     console.error("MongoDB error:", error.message);
     if (isJson) {
       return res.status(500).json({ success: false, message: "Server error" });
@@ -388,6 +418,16 @@ exports.postLogin = async (req, res) => {
     }
     return res.redirect(redirect);
   } catch (error) {
+    if (error.code === 11000) {
+      if (isJson) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "A signup request is already in progress for this email. Please check your email or wait a moment.",
+        });
+      }
+      return res.render("signup", { error: "Email already exists" });
+    }
     console.error("MongoDB error:", error.message);
     res.status(500).send("Internal server error");
   }

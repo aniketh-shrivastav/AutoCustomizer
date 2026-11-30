@@ -47,6 +47,7 @@ function validateEmail(email) {
 export default function Signup() {
   const navigate = useNavigate();
   const [role, setRole] = useState("customer");
+  const [loading, setLoading] = useState(false);
   const [values, setValues] = useState({
     // customer
     name: "",
@@ -176,7 +177,9 @@ export default function Signup() {
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (loading) return;
     if (!validateAll()) return;
+    setLoading(true);
 
     const payload = { role };
     for (const [k, v] of Object.entries(values)) {
@@ -221,6 +224,8 @@ export default function Signup() {
     } catch (err) {
       console.error("Signup error:", err);
       alert("An error occurred during registration.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -305,8 +310,13 @@ export default function Signup() {
               </div>
             ))}
             <div className="auth-actions">
-              <button type="submit" className="submit-btn">
-                {titleByRole[role]}
+              <button
+                type="submit"
+                className="submit-btn"
+                disabled={loading}
+                style={{ opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
+              >
+                {loading ? "Sending verification code..." : titleByRole[role]}
               </button>
             </div>
           </form>
