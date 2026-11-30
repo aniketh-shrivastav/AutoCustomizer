@@ -36,17 +36,23 @@ async function sendEmail(to, subject, text, html) {
       process.env.SMTP_USER &&
       process.env.SMTP_PASS
     ) {
+      const smtpHost = String(process.env.SMTP_HOST || "").trim();
+      const smtpUser = String(process.env.SMTP_USER || "").trim();
+      // Remove any spaces that Google or copy-paste might include in App Passwords
+      const smtpPass = String(process.env.SMTP_PASS || "").replace(/\s+/g, "");
+      const smtpFrom = String(process.env.SMTP_FROM || smtpUser).trim();
       const smtpPort = process.env.SMTP_PORT
         ? Number(process.env.SMTP_PORT)
         : 587;
+
       const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
+        host: smtpHost,
         port: smtpPort,
         secure: smtpPort === 465,
-        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        auth: { user: smtpUser, pass: smtpPass },
       });
       await transporter.sendMail({
-        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        from: smtpFrom,
         to,
         subject,
         text,
@@ -55,7 +61,7 @@ async function sendEmail(to, subject, text, html) {
       emailSent = true;
     }
   } catch (e) {
-    console.error("Email send failed", e.message);
+    console.error("Email send failed:", e.message);
     errorMessage = e.message;
   }
 
@@ -141,11 +147,15 @@ exports.postSignup = async (req, res) => {
     // Check if email already exists
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      const errMsg = "Email already exists";
-      if (isJson) {
-        return res.status(400).json({ success: false, message: errMsg });
+      if (existingUser.emailVerified) {
+        const errMsg = "Email already exists";
+        if (isJson) {
+          return res.status(400).json({ success: false, message: errMsg });
+        }
+        return res.render("signup", { error: errMsg });
       }
-      return res.render("signup", { error: errMsg });
+      // If previous signup was never verified (e.g. OTP email failed or expired), remove stale unverified user
+      await User.deleteOne({ _id: existingUser._id });
     }
 
     if (role === "admin") {
@@ -195,10 +205,12 @@ exports.postSignup = async (req, res) => {
       );
 
       if (!emailSent && process.env.NODE_ENV === "production") {
+        // Rollback inserted user so a failed email attempt doesn't block re-signing up
+        await User.deleteOne({ _id: newUser._id });
         return res.status(502).json({
           success: false,
           message:
-            "We could not send your verification code email. Please try again shortly.",
+            "We could not send your verification code email. Please check your SMTP settings.",
           reason: errorMessage || "smtp_unavailable",
         });
       }

@@ -1,6 +1,7 @@
 jest.mock("../../models/User", () => ({
   findOne: jest.fn(),
   countDocuments: jest.fn(),
+  deleteOne: jest.fn(),
 }));
 
 jest.mock("bcryptjs", () => ({
