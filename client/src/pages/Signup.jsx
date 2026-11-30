@@ -196,7 +196,11 @@ export default function Signup() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        navigate("/login");
+        if (data.requiresOtp) {
+          navigate(`/verify-otp?email=${encodeURIComponent(payload.email)}`);
+        } else {
+          navigate(data.redirect || "/login");
+        }
       } else {
         const msg = data.message || "Signup failed. Please try again.";
         // Attach field-specific error if we can guess
