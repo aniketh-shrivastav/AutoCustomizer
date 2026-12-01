@@ -583,15 +583,24 @@ exports.postForgotPassword = async (req, res) => {
       ? `${frontendBase.replace(/\/$/, "")}/reset-password/${rawToken}`
       : `${req.protocol}://${req.get("host")}/reset-password/${rawToken}`;
 
-    const { emailSent, previewUrl } = await sendEmail(
+    const { emailSent, previewUrl, errorMessage } = await sendEmail(
       normalizedEmail,
-      "Password Reset",
-      `Reset your password: ${resetLink}`,
-      `<p>You requested a password reset.</p><p><a href="${resetLink}">Click here to reset</a></p>`,
+      "Reset your AutoCustomizer password",
+      `You requested a password reset. Open this link to set a new password (valid for 15 minutes): ${resetLink}`,
+      `<p>You requested a password reset for your AutoCustomizer account.</p><p><a href="${resetLink}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Reset Password</a></p><p>Or copy and paste this link into your browser:<br/><a href="${resetLink}">${resetLink}</a></p><p>This link expires in 15 minutes.</p>`,
     );
 
+    if (!emailSent && process.env.NODE_ENV === "production") {
+      return res.status(502).json({
+        success: false,
+        message:
+          "We could not send the password reset email. Please try again shortly.",
+        reason: errorMessage || "email_unavailable",
+      });
+    }
+
     if (!emailSent) {
-      console.log("Password reset link (no SMTP configured):", resetLink);
+      console.log("Password reset link (no email provider configured):", resetLink);
     }
 
     return res.json({
