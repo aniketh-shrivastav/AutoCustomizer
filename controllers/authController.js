@@ -30,7 +30,58 @@ async function sendEmail(to, subject, text, html) {
   let previewUrl = null;
   let errorMessage = null;
 
-  // 1. Primary Cloud Method: HTTPS Email via Resend (Bypasses blocked SMTP ports 25/465/587)
+  // 1. Primary Cloud Method: HTTPS Email via Brevo (Works with any verified Gmail, no custom domain needed)
+  if (process.env.BREVO_API_KEY) {
+    try {
+      const senderEmail = String(
+        process.env.BREVO_FROM ||
+          process.env.SMTP_FROM ||
+          process.env.SMTP_USER ||
+          "",
+      ).trim();
+      const senderName = String(
+        process.env.EMAIL_SENDER_NAME || "AutoCustomizer",
+      ).trim();
+
+      if (!senderEmail) {
+        console.error(
+          "[EMAIL] Brevo error: BREVO_FROM or SMTP_FROM must be set to your verified sender email.",
+        );
+        errorMessage = "missing_sender_email";
+      } else {
+        console.log(`[EMAIL] Sending HTTPS email via Brevo to ${to}...`);
+        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: {
+            "api-key": process.env.BREVO_API_KEY.trim(),
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: [{ email: to }],
+            subject,
+            htmlContent: html || `<p>${text}</p>`,
+            textContent: text,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          console.log(
+            `[EMAIL] Brevo successfully delivered email to ${to} (ID: ${data.messageId})`,
+          );
+          return { emailSent: true, previewUrl: null, errorMessage: null };
+        }
+        console.error("[EMAIL] Brevo API error:", data);
+        errorMessage = data.message || "brevo_error";
+      }
+    } catch (e) {
+      console.error("[EMAIL] Brevo fetch failed:", e.message);
+      errorMessage = e.message;
+    }
+  }
+
+  // 2. Alternative Cloud Method: HTTPS Email via Resend (Requires verified domain to send to other recipients)
   if (process.env.RESEND_API_KEY) {
     try {
       console.log(`[EMAIL] Sending HTTPS email via Resend to ${to}...`);
@@ -62,7 +113,7 @@ async function sendEmail(to, subject, text, html) {
     }
   }
 
-  // 2. Secondary Method: Raw SMTP (Works locally or on unblocked networks)
+  // 3. Secondary Method: Raw SMTP (Works locally or on unblocked networks)
   try {
     if (
       process.env.SMTP_HOST &&
@@ -84,15 +135,18 @@ async function sendEmail(to, subject, text, html) {
         ? {
             service: "gmail",
             auth: { user: smtpUser, pass: smtpPass },
+            connectionTimeout: 8000,
+            greetingTimeout: 5000,
+            socketTimeout: 10000,
           }
         : {
             host: smtpHost,
             port: smtpPort,
             secure: smtpPort === 465,
             auth: { user: smtpUser, pass: smtpPass },
-            connectionTimeout: 10000,
+            connectionTimeout: 8000,
             greetingTimeout: 5000,
-            socketTimeout: 15000,
+            socketTimeout: 10000,
           };
 
       const transporter = nodemailer.createTransport(transportConfig);
